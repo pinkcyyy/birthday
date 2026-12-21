@@ -3,7 +3,7 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=1000, initial-scale=0.35, maximum-scale=1.0, user-scalable=yes">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Birthday.exe — для Яны</title>
 
     <style>
@@ -28,12 +28,13 @@
             color: var(--text);
             font-family: Consolas, "Courier New", monospace;
             padding: 20px;
-            min-width: 1000px;
+            width: 100%;
+            min-width: 0;
         }
 
         .container {
-            width: 900px;
-            min-width: 900px;
+            width: min(900px, 100%);
+            min-width: 0;
             margin: 30px auto;
             border: 1px solid var(--border);
             background: var(--panel);
@@ -71,11 +72,25 @@
 
         .ascii {
             white-space: pre;
-            overflow-x: auto;
+            overflow: hidden;
+            max-width: 100%;
             color: var(--accent);
-            font-size: clamp(9px, 2vw, 14px);
+            font-size: 14px;
             line-height: 1.2;
             margin: 25px 0;
+        }
+
+        /* ASCII-рисунки в терминале автоматически подгоняются по ширине */
+        #output .ascii-output {
+            display: block;
+            width: 100%;
+            max-width: 100%;
+            overflow: hidden;
+            white-space: pre;
+            overflow-wrap: normal;
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 14px;
+            line-height: 1.15;
         }
 
         .terminal {
@@ -184,6 +199,21 @@
 .achievement-progress{color:#b7ffb7;margin-top:12px;font-size:13px}
 @media(max-width:700px){.achievement-toast{top:12px;right:12px}}
 
+/* Адаптация Birthday.exe для телефонов */
+@media (max-width: 600px) {
+    body { padding: 8px; }
+    .container { margin: 10px auto; }
+    .content { padding: 14px; }
+    .topbar { padding: 11px 12px; font-size: 11px; gap: 8px; }
+    .terminal { padding: 12px; }
+    .input-row { flex-wrap: wrap; gap: 8px; }
+    .input-row .prompt { width: 100%; }
+    .input-row input { min-width: 0; flex: 1 1 140px; }
+    .input-row button { flex: 0 0 auto; padding: 9px 10px; }
+    .ascii { max-width: 100%; }
+    .footer { padding: 12px; }
+}
+
 </style>
 </head>
 
@@ -271,7 +301,7 @@
         name: "Яна",
 
         about:
-            "Сегодня твой день рождения и я хочу тебя поздравить с твоим днем. Пожелать тебе наикрепчайшего здоровь, самых легких сессий, вообще не мерено денег, чтоб ты их считала килограммами, наилучших друзей, с которыми ты могла классно проводить время и тратить свои килограммы денег)",
+            "Сегодня правда не день рождения, но хочется тебя порадовать в плохой день.",
 
         secret:
             "Ты, да ты. А ну слушай сюда. Ты вообще крутышка, и пусть тебе будет наплевать, что говорят крысы, за спиной у кисы. ❤️",
@@ -280,7 +310,7 @@
             "Желаю тебе счастья, крепкого здоровья, исполнения всех заветных желаний и людей рядом, с которыми можно быть собой. Чтобы твоей самой большой проблемой было куда тратить бесконечное количество денег.",
 
         memories: [
-            "Здесь все еще собираются наши воспоминания, но я думаю у нас еще будет очень много.",
+            "Я надеюсь здесь будут храниться наши воспоминания.",
             "Создание воспоминаний ... 1%",
             ""
         ],
@@ -534,19 +564,10 @@
     function renderAchievements() {
         const items = ACHIEVEMENTS.map(item => {
             const unlocked = unlockedAchievements.has(item.id);
-
-            return `${unlocked ? "[ОТКРЫТО]" : "[ЗАКРЫТО]"} ${item.title}\n    ${item.description}`;
+            return `${unlocked ? "[ОТКРЫТО]" : "[ЗАКРЫТО]"} ${item.title}\\n    ${item.description}`;
         });
-
-        const completed = ACHIEVEMENT_TASKS.filter(
-            id => unlockedAchievements.has(id)
-        ).length;
-
-        return `ДОСТИЖЕНИЯ // ЯНА
-
-${items.join("\n\n")}
-
-ПРОГРЕСС: ${completed}/${ACHIEVEMENT_TASKS.length} основных заданий выполнено.`;
+        const completed = ACHIEVEMENT_TASKS.filter(id => unlockedAchievements.has(id)).length;
+        return `ДОСТИЖЕНИЯ // ЯНА\\n\\n${items.join("\\n\\n")}\\n\\nПРОГРЕСС: ${completed}/${ACHIEVEMENT_TASKS.length} основных заданий выполнено.`;
     }
 
     /* =====================================
@@ -556,6 +577,45 @@ ${items.join("\n\n")}
     const output = document.getElementById("output");
     const input = document.getElementById("commandInput");
 
+    function fitMainArt() {
+        const art = document.getElementById("mainArt");
+        if (!art) return;
+        const availableWidth = art.clientWidth || art.parentElement.clientWidth;
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+        if (!context) return;
+        const baseSize = 14;
+        context.font = `${baseSize}px Consolas, "Courier New", monospace`;
+        const longestLine = art.textContent.split("\n").reduce((a, b) =>
+            b.length > a.length ? b : a, "");
+        const measuredWidth = context.measureText(longestLine).width;
+        art.style.fontSize = `${Math.max(4, Math.min(baseSize, baseSize * (availableWidth - 8) / measuredWidth))}px`;
+    }
+
+    window.addEventListener("resize", fitMainArt);
+    window.addEventListener("load", fitMainArt);
+
+
+    function fitAsciiToWidth(element) {
+        const lines = element.textContent.replace(/^\n+|\n+$/g, "").split("\n");
+        const longestLine = lines.reduce((longest, line) =>
+            line.length > longest.length ? line : longest, "");
+        if (!longestLine) return;
+
+        const availableWidth = Math.max(40, output.clientWidth - 8);
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+        if (!context) return;
+
+        const baseSize = 14;
+        context.font = `${baseSize}px Consolas, "Courier New", monospace`;
+        const measuredWidth = context.measureText(longestLine).width;
+        const fittedSize = measuredWidth > availableWidth
+            ? baseSize * (availableWidth / measuredWidth)
+            : baseSize;
+
+        element.style.fontSize = `${Math.max(4, fittedSize)}px`;
+    }
 
     function printLine(text, className = "") {
 
@@ -565,6 +625,10 @@ ${items.join("\n\n")}
         line.textContent = text;
 
         output.appendChild(line);
+
+        if (line.classList.contains("ascii-output")) {
+            fitAsciiToWidth(line);
+        }
 
         output.scrollTop = output.scrollHeight;
     }
@@ -610,7 +674,18 @@ ${items.join("\n\n")}
         }
         if (COMMANDS[command]) {
             const result = COMMANDS[command]();
-            if (result !== null && result !== undefined) printLine(result, "success");
+            if (result !== null && result !== undefined) {
+                if (["подарок", "сердце", "цветок"].includes(command)) {
+                    printLine(result, "success ascii-output");
+                } else if (command === "пожелание") {
+                    const wishText = `\n\n${CONFIG.wish}\n\nИ ещё кое-что — оставил здесь одно особенное фото.`;
+                    const artText = result.slice(0, result.indexOf(wishText));
+                    printLine(artText, "success ascii-output");
+                    printLine(wishText.trim(), "success");
+                } else {
+                    printLine(result, "success");
+                }
+            }
             if (command === "пожелание") addWishPhoto();
         } else {
             printLine(`Команда не найдена: ${entered}. Введи «помощь».`, "muted");
@@ -642,12 +717,12 @@ ${items.join("\n\n")}
 
 
 /* ФОТОГРАФИИ: замени файлы в папке photos своими снимками */
-const WISH_PHOTO = "Birthday.exe/photos/совет.jpg"; // ОДНО фото для раздела «Пожелание»
+const WISH_PHOTO = "photos/wish.jpg"; // ОДНО фото для раздела «Пожелание»
 const PHOTOS = [
-    { src: "Birthday.exe/photos/ти1.jpg", title: "Воспоминание 1" },
-    { src: "Birthday.exe/photos/ти2.jpg", title: "Воспоминание 2" },
-    { src: "Birthday.exe/photos/ти3.jpg", title: "Воспоминание 3" },
-    { src: "Birthday.exe/photos/ти4.jpg", title: "Воспоминание 4" }
+    { src: "photos/ти1.jpg", title: "Воспоминание 1" },
+    { src: "photos/ти2.jpg", title: "Воспоминание 2" },
+    { src: "photos/ти3.jpg", title: "Воспоминание 3" },
+    { src: "photos/ти4.jpg", title: "Воспоминание 4" }
 ];
 
 function addWishPhoto() {
